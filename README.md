@@ -118,6 +118,8 @@ The results obtained so far indicate that QLoRA-based fine-tuning substantially 
 
  ## Contributors
   
+## Contributors
+
 - [Shristi Pokhrel](https://github.com/Shri-29)
 - [Shruti Maharjan](https://github.com/shruti-1007)
-- [Swarnima Khadka] (https://github.com/Swarnima-Khadka1)
+- [Swarnima Khadka](https://github.com/Swarnima-Khadka1)
