@@ -1,91 +1,125 @@
-# Nepali Curriculum QA Fine-Tuning (Qwen2.5-3B-Instruct + QLoRA)
+# Nepali Curriculum Question Answering: RAG vs Fine-Tuned LLM
 
-This repository contains the data preparation, QLoRA fine-tuning, and evaluation pipeline for adapting **[Qwen/Qwen2.5-3B-Instruct](https://www.google.com/url?q=https%3A%2F%2Fhuggingface.co%2FQwen%2FQwen2.5-3B-Instruct)** to Grade 9–10 Nepali curriculum question answering using **[TRL](https://github.com/huggingface/trl)** and PEFT.
+## Overview
 
----
+This project presents a comparative experimental study of different Large Language Model (LLM) approaches for **Nepali secondary curriculum question answering**.
 
-## Pipeline Overview
+The study investigates whether adapting a pretrained language model through parameter-efficient fine-tuning or providing relevant textbook information through Retrieval-Augmented Generation (RAG) leads to better answer quality in a specialized, low-resource language domain.
 
-1. **Data Preparation (`prepare_data.py`)**
-   - Loads `dineshkarki/textbook-qa-nepali-reasoning` (`5,196` total rows).
-   - Filters to **Grades 9 and 10** (`2,238` rows), removes **Math / Optional Maths / Economics** variants (`550` rows dropped), and normalizes subject aliases (`nepali` → `Nepali`, `social` → `Social_Studies`, `health` → `Health_and_Physical_Education`), leaving **`1,688` rows**.
-   - Performs a stratified **80 / 10 / 10** split (`1,350` train / `169` val / `169` test rows).
-   - Expands multi-turn `conversations` into individual `(user, assistant)` ChatML QA examples (`3,995` train / `503` val / `501` test) while stripping `<think>...</think>` reasoning blocks from assistant responses.
-   - Tokenizes with the `Qwen/Qwen2.5-3B-Instruct` chat template and filters sequences to **`MAX_SEQ_LENGTH = 6144`** (retaining `96.3%` of expanded train examples).
+The experiments are built around **Qwen2.5-3B-Instruct** and compare the following configurations:
 
-2. **QLoRA Fine-Tuning (`finetuning.py`)**
-   - Loads the base model in **4-bit NF4** (`bnb_4bit_compute_dtype=torch.bfloat16`, double quantization enabled) via `BitsAndBytesConfig`.
-   - Attaches a LoRA adapter (`r=16`, `lora_alpha=32`, `lora_dropout=0.05`) across `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, and `down_proj`.
-   - Trains with `SFTTrainer` / `SFTConfig` (`per_device_train_batch_size=1`, `gradient_accumulation_steps=16`, `learning_rate=2e-4`, `optim="paged_adamw_8bit"`, `assistant_only_loss=True`, `max_length=6144`, `num_train_epochs=3`, `seed=42`) with early stopping (`early_stopping_patience=3`) on `eval_loss`.
-
-3. **Evaluation (`evaluate_finetuned.py`)**
-   - Evaluates the fine-tuned adapter on the held-out test split (`481` examples) using deterministic decoding (`do_sample=False`, `repetition_penalty=1.05`, `max_new_tokens=2048`).
-   - Computes **ROUGE-1**, **ROUGE-2**, **ROUGE-L**, **BLEU**, **METEOR**, and **BERTScore** (`lang="ne"`, `rescale_with_baseline=False`), saving predictions and metrics to `outputs/system1_finetuned/`.
-
----
-
-## Dataset & Split Summary
-
-| Stage | Train | Validation | Test | Notes |
-| :--- | :---: | :---: | :---: | :--- |
-| **Raw Filtered Rows** | `1,350` | `169` | `169` | Grade 9–10, non-Math/Economics (`1,688` total) |
-| **Expanded QA Examples** | `3,995` | `503` | `501` | Multi-turn conversations split into individual QA pairs |
-| **After `MAX_SEQ_LENGTH = 6144`** | **`3,847`** | **`492`** | **`481`** | Final ChatML JSONL splits in `data/chatml_splits/` |
-
----
-
-## Repository Structure
-
-```text
-.
-├── .gitignore
-├── README.md
-├── requirements.txt
-├── prepare_data.py
-├── finetuning.py
-├── evaluate_finetuned.py
-├── data/
-│   ├── qa_splits/
-│   └── chatml_splits/
-├── models/
-│   └── qwen2.5-3b-nepali/
-└── outputs/
-    └── system1_finetuned/
-
-## Setup & Usage
-
-### 1. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-
-### 2. Prepare the Dataset Splits
-
-```bash
-python prepare_data.py
-
-### 3. Run QLoRA Fine-Tuning
-
-```bash
-python finetuning.py
-
-### 4. Evaluate on the Test Set
-
-```bash
-python evaluate_finetuned.py
+1. **Base LLM (Zero-Shot):** The pretrained model generates answers without curriculum-specific fine-tuning or retrieved context.
+2. **Fine-Tuned LLM:** The base model is adapted to Nepali curriculum question answering using Quantized Low-Rank Adaptation (QLoRA).
+3. **Retrieval-Augmented Generation (RAG):** The base model generates answers using relevant textbook context retrieved through a semantic search pipeline.
 
 
-## Citation
+The primary objective is to evaluate the effectiveness of these approaches in generating accurate and contextually appropriate answers to Nepali secondary curriculum questions.
 
-This model is a fine-tuned version of [Qwen/Qwen2.5-3B-Instruct](https://www.google.com/url?q=https%3A%2F%2Fhuggingface.co%2FQwen%2FQwen2.5-3B-Instruct) trained on `dineshkarki/textbook-qa-nepali-reasoning` using [TRL](https://github.com/huggingface/trl) and PEFT.
+## Research Objectives
 
-If you use this fine-tuning setup or cite the training framework, please cite TRL:
+- Evaluate the zero-shot performance of Qwen2.5-3B-Instruct on Nepali curriculum questions.
+- Investigate the effectiveness of QLoRA-based fine-tuning for domain-specific Nepali question answering.
+- Develop a Retrieval-Augmented Generation pipeline using textbook content.
+- Compare fine-tuning and retrieval-based approaches using automatic evaluation metrics.
 
-```bibtex
-@software{vonwerra2020trl,
-  title   = {{TRL: Transformers Reinforcement Learning}},
-  author  = {von Werra, Leandro and Belkada, Younes and Tunstall, Lewis and Beeching, Edward and Thrush, Tristan and Lambert, Nathan and Huang, Shengyi and Rasul, Kashif and Gallou{\'e}dec, Quentin},
-  license = {Apache-2.0},
-  url     = {https://github.com/huggingface/trl},
-  year    = {2020}
-}
+## Methodology
+
+### 1. Base LLM (Zero-Shot)
+
+Qwen2.5-3B-Instruct is used as the baseline model. It answers Nepali curriculum questions without additional domain-specific training or retrieved textbook context.
+
+### 2. Fine-Tuned LLM (QLoRA)
+
+The pretrained Qwen2.5-3B-Instruct model is adapted using Quantized Low-Rank Adaptation (QLoRA).
+
+The fine-tuning process aims to improve the model's ability to understand Nepali curriculum questions and generate answers that align with the content and style of the target educational domain.
+
+### 3. Retrieval-Augmented Generation (RAG)
+
+The RAG pipeline retrieves relevant textbook content and provides it as contextual information to the language model during answer generation.
+
+The implementation uses:
+
+- **Embedding Model:** multilingual-e5-large
+- **Vector Search:** FAISS
+- **Generation Model:** Qwen2.5-3B-Instruct
+
+The retrieved textbook chunks are supplied to the base model to support context-aware answer generation.
+
+
+## Evaluation
+
+The evaluated configurations are compared using the following automatic evaluation metrics:
+
+| Metric | Purpose |
+|---|---|
+| ROUGE | Measures lexical overlap between generated and reference answers. |
+| METEOR | Evaluates similarity between generated and reference answers using word-level matching. |
+| BERTScore | Measures semantic similarity using contextual embeddings. |
+
+The evaluation focuses on both lexical similarity and semantic similarity between generated answers and reference responses.
+
+## Experimental Results and Findings
+
+The experiments completed so far indicate that QLoRA-based fine-tuning provides the strongest performance among the evaluated configurations.
+
+### Key Findings
+
+- **Fine-Tuned LLM:** Achieved the highest scores on ROUGE, METEOR, and BERTScore among the evaluated configurations.
+- **Base LLM:** Achieved a BERTScore of 0.6420, outperforming the current RAG configuration on this metric.
+- **RAG:** Did not outperform either the Base LLM or the Fine-Tuned LLM on the evaluated metrics.
+
+### Interpretation
+
+The results suggest that adapting the model directly to the Nepali curriculum question-answering task through QLoRA has a greater positive effect on answer quality than retrieval alone in the current experimental setup.
+
+The comparatively lower RAG performance may be associated with limitations in retrieval quality, including the suitability of chunking and embedding representations for Nepali curriculum content. The interaction between retrieved context and the generation behavior of the unmodified base model may also influence the results.
+
+Potential improvements include:
+
+- Domain-adapted embedding models.
+- Improved document chunking strategies.
+- Retrieval re-ranking.
+- Better alignment between retrieved context and answer generation.
+
+The combined Fine-Tuned + RAG evaluation is necessary before determining whether retrieval provides additional benefits when paired with a domain-adapted generator.
+
+
+## RAG Implementation
+
+The RAG implementation and notebook are available here:
+
+[View Nepali RAG Notebook](https://nbviewer.org/github/Shri-29/rag-vs-finetunedLLM-nepaliqa/blob/main/rag/Nepali_RAG.ipynb)
+
+
+
+## Conclusion
+
+This project demonstrates the feasibility of adapting a multilingual language model to a specialized Nepali educational domain using parameter-efficient fine-tuning.
+
+The results obtained so far indicate that QLoRA-based fine-tuning substantially improves answer quality compared with the zero-shot baseline and the current RAG configuration.
+
+
+## Technologies Used
+
+- Python
+- PyTorch
+- Hugging Face Transformers
+- Qwen2.5-3B-Instruct
+- QLoRA
+- Sentence Transformers
+- multilingual-e5-large
+- FAISS
+- NumPy
+- Pandas
+- ROUGE
+- METEOR
+- BERTScore
+
+
+  
+## Contributors
+
+- [Shristi Pokhrel](https://github.com/Shri-29)
+- [Shruti Maharjan](https://github.com/shruti-1007)
+- [Swarnima Khadka](https://github.com/Swarnima-Khadka1)
