@@ -1,0 +1,36 @@
+# Byte-compiled / cache files
+__pycache__/
+*.py[cod]
+*$py.class
+*.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+.conda/
+
+# Generated datasets, model weights, checkpoints, and evaluation artifacts
+data/
+models/
+outputs/
+*.jsonl
+*.json
+!package.json
+*.csv
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
